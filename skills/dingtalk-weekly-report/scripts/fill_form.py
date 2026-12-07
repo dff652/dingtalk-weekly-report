@@ -17,6 +17,7 @@
   诊断:           .venv/bin/python fill_form.py --dump
 """
 import argparse
+import base64
 import json
 import re
 import sys
@@ -97,11 +98,48 @@ def log(msg):
         pass  # 日志落盘失败不该拖垮填表本身；屏幕输出仍在
 
 
-def shot(page, name):
+NAV_TIMEOUT_MS = 60000
+LIST_WAIT_TIMEOUT_MS = 60000
+FORM_WAIT_SECONDS = 60
+
+
+def shot(page, name, *, optional=False):
     SHOTS.mkdir(parents=True, exist_ok=True)
     p = SHOTS / f"{name}.png"
-    page.screenshot(path=str(p), full_page=True)
-    return p
+    try:
+        page.screenshot(path=str(p), full_page=True, timeout=15000)
+        return p
+    except PWError as exc:
+        if "waiting for fonts" in str(exc).lower() or optional:
+            cdp = None
+            try:
+                cdp = page.context.new_cdp_session(page)
+                data = cdp.send(
+                    "Page.captureScreenshot",
+                    {"format": "png", "captureBeyondViewport": True},
+                )["data"]
+                p.write_bytes(base64.b64decode(data))
+                return p
+            except Exception as fallback_exc:
+                if optional:
+                    log(f"截图 {p.name} 失败（已跳过，保留原始错误）: {fallback_exc}")
+                    return None
+                raise exc from fallback_exc
+            finally:
+                if cdp is not None:
+                    try:
+                        cdp.detach()
+                    except Exception:
+                        pass
+        if optional:
+            log(f"截图 {p.name} 失败（已跳过，保留原始错误）: {exc}")
+            return None
+        raise
+
+
+def goto_page(page, url, *, timeout_ms=NAV_TIMEOUT_MS):
+    """加载页面主体而不等待外部字体/统计脚本全部空闲，避免静态资源拥堵时 30s 假超时。"""
+    page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
 
 
 def init_runtime():
@@ -507,7 +545,7 @@ def do_login(url, qr_entry=1):
 
 # ---------------- 表单定位 ----------------
 
-def wait_for_list(page, timeout_ms=30000):
+def wait_for_list(page, timeout_ms=LIST_WAIT_TIMEOUT_MS):
     """等列表网格画出来（表头即可，行数可以是 0）。渲染成功返回 True，超时返回 False。
 
     新版首屏比旧版慢：固定 sleep 3s 时网格还是空的，会把「有草稿」误判成「没有」，
@@ -619,7 +657,7 @@ def open_existing_draft(page, url, monday):
     本周已有记录但不是可编辑草稿时**抛错**，不返回 False——那会被调用方当成
     「没有记录」而去新建第二条，正撞周报唯一性判定（见 `find_editable_draft`）。
     """
-    page.goto(url, wait_until="networkidle")
+    goto_page(page, url)
     page.wait_for_timeout(3000)
     # 顺序要紧：先等网格，再断言登录。反过来的话，新版首屏没画完就断言，会把好端端的
     # 会话报成「登录态过期」，把用户支去重新扫码（真机复现过）。
@@ -632,23 +670,24 @@ def open_existing_draft(page, url, monday):
         # 据此去新建就会多落一条，所以宁可停在这里。
         if not rendered:
             raise RuntimeError(
-                "列表网格 30s 内没渲染出来（登录态是好的），不能据此断定「本周没有草稿」——"
-                "就此中止，避免多建一条撞周报唯一性判定；重跑一次通常即可")
+                f"列表网格 {LIST_WAIT_TIMEOUT_MS // 1000}s 内没渲染出来（登录态是好的），"
+                "不能据此断定「本周没有草稿」——就此中止，避免多建一条撞周报唯一性判定；重跑一次通常即可")
         return False
     page.locator(LIST_ROW_LINK).nth(index).click()
-    for _ in range(30):
+    for _ in range(FORM_WAIT_SECONDS):
         page.wait_for_timeout(1000)
         fr = detect_ui(page)
         if fr is not None:
             page.wait_for_timeout(1500)
             return fr
-    shot(page, "draft-not-rendered")
-    sys.exit("30s 内草稿未渲染；看 draft-not-rendered.png")
+    shot(page, "draft-not-rendered", optional=True)
+    sys.exit(f"{FORM_WAIT_SECONDS}s 内草稿未渲染；看 draft-not-rendered.png")
 
 
-def open_new_form(page, url, mock):
+def open_new_form(page, url, mock, *, already_on_list=False):
     """打开列表页→点新增→返回表单所在 frame（真机=FormAdapter iframe；mock=主 frame）。"""
-    page.goto(url, wait_until="domcontentloaded" if mock else "networkidle")
+    if mock or not already_on_list:
+        goto_page(page, url)
     if mock:
         # 仿真页本身就是表单（没有列表页可点「新增」）。仍走一次变体探测，
         # 好让**新版结构的仿真页真的跑到新版代码路径**上——否则 mock 永远只回归旧版。
@@ -659,19 +698,20 @@ def open_new_form(page, url, mock):
         UI = UI_LEGACY
         return page.main_frame
     if "login" in page.url.lower():
-        shot(page, "state-expired")
+        shot(page, "state-expired", optional=True)
         sys.exit("登录态过期，重跑 --login / --login-url")
-    wait_for_list(page)
-    dismiss_guide(page)
+    if not already_on_list:
+        wait_for_list(page)
+        dismiss_guide(page)
     page.get_by_text(CONFIG["form_texts"]["add_row"], exact=False).first.click()
-    for _ in range(30):
+    for _ in range(FORM_WAIT_SECONDS):
         page.wait_for_timeout(1000)
         fr = detect_ui(page)
         if fr is not None:
             page.wait_for_timeout(1500)
             return fr
-    shot(page, "form-not-rendered")
-    sys.exit("30s 内表单未渲染（旧版 FormAdapter frame 与新版主 frame 都没有字段）；"
+    shot(page, "form-not-rendered", optional=True)
+    sys.exit(f"{FORM_WAIT_SECONDS}s 内表单未渲染（旧版 FormAdapter frame 与新版主 frame 都没有字段）；"
              "看 form-not-rendered.png")
 
 
@@ -1288,10 +1328,11 @@ def do_fill(report_path, url, save_draft, new_record=False):
         try:
             # 优先改目标周的既有草稿：同周再新增一条会撞「周报唯一性判定」，
             # 而**这个租户的记录删不掉**（只能清空内容），所以"先删旧草稿"根本不可行。
-            fr = False if (mock or new_record) else open_existing_draft(page, url, monday)
+            checked_list = not (mock or new_record)
+            fr = False if not checked_list else open_existing_draft(page, url, monday)
             editing = fr is not False
             if not editing:
-                fr = open_new_form(page, url, mock)
+                fr = open_new_form(page, url, mock, already_on_list=checked_list)
             # 把探测到的 UI 形态打出来：既是排障线索，也让仿真回归能断言
             # 「新版仿真页确实跑的是新版路径」——否则它悄悄回落到旧版分支也会绿。
             log(f"表单形态: {UI}")
@@ -1372,8 +1413,8 @@ def do_fill(report_path, url, save_draft, new_record=False):
             shot(page, "30-saved")
             log("草稿暂存成功，见 30-saved.png")
         except (PWError, RuntimeError) as e:
-            shot(page, "99-error")
             log(f"失败: {e}")
+            shot(page, "99-error", optional=True)
             sys.exit(f"失败: {e}（截图 output/shots/99-error.png"
                      f" + 运行日志 output/fill_form.log 发给协助排查的人）")
         finally:
@@ -1393,8 +1434,8 @@ def do_keepalive(url):
         ctx = browser.new_context(storage_state=str(STATE), viewport={"width": 1440, "height": 900})
         page = ctx.new_page()
         try:
-            page.goto(url, wait_until="networkidle")
-            page.wait_for_timeout(3000)
+            goto_page(page, url)
+            wait_for_list(page)
             assert_logged_in(page, "keepalive")
             ctx.storage_state(path=str(STATE))
             STATE.chmod(0o600)

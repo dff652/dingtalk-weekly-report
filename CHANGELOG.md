@@ -15,6 +15,7 @@
 
 ### 修复
 
+- 修复慢网或外部字体/静态资源拥堵时 `fill_form.py` 易超时的问题：列表/表单跳转改用 `domcontentloaded` + 60 秒元素轮询，新建路径复用 `open_existing_draft` 已打开的列表页避免重复加载；截图等待字体超时时自动回退 CDP 截屏，异常分支先写日志再容错截图，不再掩盖原始报错。
 - 为 `scripts/dtwr_common.py` 补充 `from __future__ import annotations`，修复在 macOS 默认 Python 3.9 环境下直接运行 `configure.py`、`extract_week.py`、`gen_attachment.py` 报 `TypeError: unsupported operand type(s) for |` 的问题。
 - 为 `install-online.sh` 与 `install.sh` 中紧邻中文标点的变量补齐花括号（如 `${REF}`），修复 macOS 默认 Bash 3.2 下触发 `unbound variable` 报错的问题。
 - 新版（nx）项目类型等多选下拉会同时渲染 aria-live 镜像与可见标签，读取整个单元格得到两份相同文本，造成正确选中后仍报“回读不符”。改为读取唯一可见标签的 `title`，并补重复文本与多标签回归测试；真机预览与草稿暂存均通过。

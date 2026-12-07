@@ -728,5 +728,103 @@ class AttachmentRemovalTests(unittest.TestCase):
         self.assertEqual(items.count(), 1)
 
 
+class NavigationAndScreenshotResilienceTests(unittest.TestCase):
+    def test_shot_falls_back_to_cdp_when_fonts_stall(self):
+        import base64
+        import tempfile
+
+        png_bytes = b"\x89PNG\r\n\x1a\nfakepng"
+
+        class FakeCDP:
+            def __init__(self):
+                self.detached = False
+
+            def send(self, method, params):
+                assert method == "Page.captureScreenshot"
+                return {"data": base64.b64encode(png_bytes).decode("ascii")}
+
+            def detach(self):
+                self.detached = True
+
+        class FakeContext:
+            def __init__(self):
+                self.cdp = FakeCDP()
+
+            def new_cdp_session(self, page):
+                return self.cdp
+
+        class FakeShotPage:
+            def __init__(self):
+                self.context = FakeContext()
+
+            def screenshot(self, **kwargs):
+                raise fill_form.PWError(
+                    "Page.screenshot: Timeout 15000ms exceeded. waiting for fonts to load...")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            page = FakeShotPage()
+            with patch.object(fill_form, "SHOTS", Path(tmp)):
+                out = fill_form.shot(page, "20-filled-review")
+                self.assertEqual(out.read_bytes(), png_bytes)
+                self.assertTrue(page.context.cdp.detached)
+
+    def test_optional_shot_does_not_mask_original_error(self):
+        import tempfile
+
+        class BrokenContext:
+            def new_cdp_session(self, page):
+                raise RuntimeError("cdp unavailable")
+
+        class BrokenShotPage:
+            def __init__(self):
+                self.context = BrokenContext()
+
+            def screenshot(self, **kwargs):
+                raise fill_form.PWError("timeout")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(fill_form, "SHOTS", Path(tmp)), \
+                    patch.object(fill_form, "log"):
+                self.assertIsNone(
+                    fill_form.shot(BrokenShotPage(), "99-error", optional=True))
+
+    def test_open_new_form_reuses_loaded_list_page(self):
+        class FakeClickTarget:
+            def __init__(self):
+                self.clicked = False
+
+            @property
+            def first(self):
+                return self
+
+            def click(self):
+                self.clicked = True
+
+        class FakeListPage:
+            def __init__(self):
+                self.url = "https://www.h3yun.com/application/report"
+                self.goto_calls = 0
+                self.add_target = FakeClickTarget()
+
+            def goto(self, *args, **kwargs):
+                self.goto_calls += 1
+
+            def get_by_text(self, text, exact=False):
+                return self.add_target
+
+            def wait_for_timeout(self, ms):
+                pass
+
+        page = FakeListPage()
+        sentinel_frame = object()
+        with patch.object(fill_form, "CONFIG", {"form_texts": {"add_row": "新增"}}), \
+                patch.object(fill_form, "detect_ui", return_value=sentinel_frame):
+            fr = fill_form.open_new_form(
+                page, page.url, mock=False, already_on_list=True)
+        self.assertIs(fr, sentinel_frame)
+        self.assertEqual(page.goto_calls, 0)
+        self.assertTrue(page.add_target.clicked)
+
+
 if __name__ == "__main__":
     unittest.main()
