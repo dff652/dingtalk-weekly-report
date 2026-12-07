@@ -7,6 +7,8 @@
   指针不存在时兼容当前目录（cwd）。
   判定标准 = 目录里有 config.json；没有则 fail-loud 指向首次安装。
 """
+from __future__ import annotations
+
 import os
 import sys
 from pathlib import Path

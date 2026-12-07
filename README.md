@@ -9,7 +9,7 @@
   <a href="#文档与发布">文档与发布</a>
 </p>
 
-`dingtalk-weekly-report` 是面向 Claude Code / Codex 的半自动 Skill：
+`dingtalk-weekly-report` 是面向 Claude Code / Codex / Antigravity 的半自动 Skill：
 从个人工作日志生成周报 JSON 与 XLSX，经用户审核后填写到氚云 H3yun **草稿**。
 工具没有提交能力，最终提交始终由用户在钉钉中亲手完成。
 

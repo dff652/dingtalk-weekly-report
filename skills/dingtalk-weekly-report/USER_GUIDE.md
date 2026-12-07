@@ -10,7 +10,7 @@ Agent 流程见同目录 `SKILL.md`；字段见 `references/FIELDS.md`。
 
 | 必备 | 说明 |
 |------|------|
-| Claude Code 和/或 Codex | 或纯 CLI |
+| Claude Code / Codex / Antigravity | 或纯 CLI |
 | [Node.js](https://nodejs.org/)（`npx`） | **推荐**生态安装；`skills@1.5.20` 需 `>=22.20.0`；无 Node 用 zip/`install.sh` |
 | [uv](https://docs.astral.sh/uv/) | bootstrap 用 |
 | 手机钉钉 | 扫码登录 |
@@ -25,18 +25,19 @@ Agent 流程见同目录 `SKILL.md`；字段见 `references/FIELDS.md`。
 
 ### 2.1 curl 统一安装与更新（Linux / macOS / WSL）
 
-首次安装和以后更新使用同一条命令；从 `main` 下载技能包，安装到 Claude、Codex 和 Agents
-目录。首次会建立私有 `$WORK`、venv 和 Chromium；更新时先做无安装体检，通过则不重装运行环境。
+首次安装和以后更新使用同一条命令；从 `main` 下载技能包，安装到 Claude、Codex、Agents
+与 Antigravity（若 `~/.gemini/config` 存在则封装为插件）目录。首次会建立私有 `$WORK`、venv 和 Chromium；更新时先做无安装体检，通过则不重装运行环境。
 `config.json`、周报和登录态保留在技能包之外，不会随更新覆盖。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dff652/dingtalk-weekly-report/main/install-online.sh | bash
 ```
 
-若只更新 Codex 安装目录：
+若只更新 Codex 或 Antigravity 安装目录：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dff652/dingtalk-weekly-report/main/install-online.sh | bash -s -- --codex-only
+curl -fsSL https://raw.githubusercontent.com/dff652/dingtalk-weekly-report/main/install-online.sh | bash -s -- --antigravity-only
 ```
 
 若本机同时使用
@@ -107,7 +108,7 @@ bash install.sh && bash bootstrap.sh
 Windows：`.\install.ps1` → `.\bootstrap.ps1`  
 维护仓：`bash install.sh --link`（仓库根）
 
-维护仓当前源码更新到 Codex：`bash install.sh --codex-only --force`；若 Codex 当前从
+维护仓当前源码更新到 Codex 或 Antigravity：`bash install.sh --codex-only --force` / `bash install.sh --antigravity-only --force`；若 Codex 当前从
 `~/.agents/skills` 读取，再运行 `bash install.sh --agents-only --force`。用
 `bash ~/.codex/skills/dingtalk-weekly-report/bootstrap.sh --diagnose` 检查现有环境；
 不要在更新技能代码后无条件重装 `.venv`。
@@ -119,6 +120,7 @@ Windows：`.\install.ps1` → `.\bootstrap.ps1`
 | Claude Code | `~/.claude/skills/dingtalk-weekly-report/` | `/dingtalk-weekly-report` |
 | Codex | `~/.codex/skills/…`（建议显式补链）及/或 `~/.agents/skills/…` | `$dingtalk-weekly-report` 或 `/skills` 选择 |
 | Agents | `~/.agents/skills/…` | 视工具 |
+| Antigravity | `~/.gemini/config/plugins/dingtalk-weekly-report/`（含 `plugin.json` 与 `skills/dingtalk-weekly-report/`） | 插件默认启用，新会话按需加载 |
 
 ### 2.6 Verify（自检）
 

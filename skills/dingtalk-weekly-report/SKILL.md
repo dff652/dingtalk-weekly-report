@@ -11,7 +11,7 @@ description: 每周钉钉「报工周报」半自动流程——从个人工作�
 
 两个路径变量贯穿流程，均在运行时解析，本文件不含具体用户路径：
 
-- `$SKILL` = 本 SKILL.md 所在目录（只读技能代码；通常即 `~/.claude/skills/dingtalk-weekly-report`）。
+- `$SKILL` = 本 SKILL.md 所在目录（只读技能代码；例如 `~/.claude/skills/dingtalk-weekly-report` 或 Antigravity 插件目录 `~/.gemini/config/plugins/dingtalk-weekly-report/skills/dingtalk-weekly-report`）。
 - `$WORK` = 每用户私有工作目录（运行态：config.json / weeks/ / output/ / .venv/；登录态在 `~/.config/dtwr/`）。
   与 `$SKILL` 分离；默认建议 `~/weekly-report-data`，**不是**代码目录。
 
@@ -19,6 +19,7 @@ description: 每周钉钉「报工周报」半自动流程——从个人工作�
 
 - Claude Code：`/dingtalk-weekly-report`，可附周一日期。
 - Codex：`$dingtalk-weekly-report`，可附周一日期；也可先运行 `/skills` 选择。
+- Antigravity：在自定义插件页确认 `dingtalk-weekly-report` 已启用，新会话按需加载本技能。
 
 不要只依赖自然语言隐式匹配来判断 skill 已触发。
 

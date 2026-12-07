@@ -9,8 +9,8 @@ SKILL_ONLY=0
 
 usage() {
   cat <<'EOF'
-用法: bash install-online.sh [--ref <tag|branch|commit>] [--codex-only|--claude-only|--agents-only] [--skill-only]
-默认更新 Claude、Codex 与 Agents 的已有安装目录；首次安装还会建立私有运行环境。
+用法: bash install-online.sh [--ref <tag|branch|commit>] [--codex-only|--claude-only|--agents-only|--antigravity-only] [--skill-only]
+默认更新 Claude、Codex、Agents 与 Antigravity（若 ~/.gemini/config 存在）的安装目录；首次安装还会建立私有运行环境。
 --skill-only 只安装技能代码，不检查或安装 Python/Chromium 运行环境。
 EOF
 }
@@ -22,7 +22,7 @@ while [ "$#" -gt 0 ]; do
       REF=$2
       shift 2
       ;;
-    --codex-only|--claude-only|--agents-only)
+    --codex-only|--claude-only|--agents-only|--antigravity-only)
       [ -z "$SCOPE" ] || { echo "只能选一个安装范围" >&2; exit 2; }
       SCOPE=$1
       shift
@@ -109,7 +109,7 @@ else
     exit 1
   fi
 fi
-echo "技能已安装到当前用户目录（来源 ref: $REF）。"
+echo "技能已安装到当前用户目录（来源 ref: ${REF}）。"
 
 if [ "$SKILL_ONLY" -eq 1 ]; then
   echo "按需运行已安装技能的 bootstrap.sh --diagnose；私有运行环境未改动。"
@@ -119,6 +119,7 @@ fi
 case "$SCOPE" in
   --codex-only) bootstrap="$HOME/.codex/skills/dingtalk-weekly-report/bootstrap.sh" ;;
   --agents-only) bootstrap="$HOME/.agents/skills/dingtalk-weekly-report/bootstrap.sh" ;;
+  --antigravity-only) bootstrap="$HOME/.gemini/config/plugins/dingtalk-weekly-report/skills/dingtalk-weekly-report/bootstrap.sh" ;;
   *) bootstrap="$HOME/.claude/skills/dingtalk-weekly-report/bootstrap.sh" ;;
 esac
 

@@ -9,8 +9,14 @@
 
 ## [Unreleased]
 
+### 新增
+
+- `install.sh`、`install.ps1` 与 `install-online.sh` 新增 Antigravity 插件封装安装目标（`~/.gemini/config/plugins/dingtalk-weekly-report/`，含 `plugin.json` 与 `skills/dingtalk-weekly-report/`）：检测到 `~/.gemini/config` 时自动同步，也支持 `--antigravity-only` / `-AntigravityOnly` 单独安装或更新。
+
 ### 修复
 
+- 为 `scripts/dtwr_common.py` 补充 `from __future__ import annotations`，修复在 macOS 默认 Python 3.9 环境下直接运行 `configure.py`、`extract_week.py`、`gen_attachment.py` 报 `TypeError: unsupported operand type(s) for |` 的问题。
+- 为 `install-online.sh` 与 `install.sh` 中紧邻中文标点的变量补齐花括号（如 `${REF}`），修复 macOS 默认 Bash 3.2 下触发 `unbound variable` 报错的问题。
 - 新版（nx）项目类型等多选下拉会同时渲染 aria-live 镜像与可见标签，读取整个单元格得到两份相同文本，造成正确选中后仍报“回读不符”。改为读取唯一可见标签的 `title`，并补重复文本与多标签回归测试；真机预览与草稿暂存均通过。
 
 ### 新增
