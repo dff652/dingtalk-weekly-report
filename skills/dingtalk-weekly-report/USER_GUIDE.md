@@ -133,6 +133,12 @@ elif [ -f ~/.agents/skills/dingtalk-weekly-report/SKILL.md ]; then
 else
   echo "Codex/Agents skill MISSING"
 fi
+if [ -f ~/.gemini/config/plugins/dingtalk-weekly-report/plugin.json ] \
+   && [ -f ~/.gemini/config/plugins/dingtalk-weekly-report/skills/dingtalk-weekly-report/SKILL.md ]; then
+  echo "Antigravity plugin OK"
+else
+  echo "Antigravity plugin MISSING"
+fi
 [ -f ~/weekly-report-data/config.json ] && echo "config OK" || echo "config MISSING"
 [ -f ~/.config/dtwr/root ] && echo "dtwr: $(cat ~/.config/dtwr/root)" || echo "dtwr MISSING"
 ~/weekly-report-data/.venv/bin/python -c "import playwright; print('playwright OK')" 2>/dev/null \

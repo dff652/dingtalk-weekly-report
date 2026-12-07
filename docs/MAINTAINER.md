@@ -31,7 +31,7 @@ ln -sf ../../hooks/pre-push .git/hooks/pre-push
 ```
 
 ```bash
-bash install.sh --link              # ~/.claude + ~/.codex skills 软链到仓内
+bash install.sh --link              # ~/.claude + ~/.codex + Antigravity 软链到仓内
 # 改代码即时生效；勿对软链误跑无 --force 的 copy 安装
 bash tests/run_mock_test.sh         # 改 fill_form 后必跑
 bash tests/run_smoke.sh             # pack + 隔离 install + 附件 + 仿真

@@ -587,6 +587,13 @@ Skill 代码、用户运行态和浏览器缓存是三层独立状态：
 - 顺带补上 07-28 遗留：真机「点『暂存』后的正向确认」路径（`verify_draft_saved`）本次
   完整跑到。
 
+## 2026-12-07 实测：Antigravity 插件封装、macOS 兼容与慢网抗超时加固
+
+- **Antigravity 插件安装与发现**：`install.sh`、`install.ps1` 与 `install-online.sh` 新增 Antigravity 插件目标（`~/.gemini/config/plugins/dingtalk-weekly-report/`，写入与 `VERSION` 一致的 `plugin.json` 并复制或软链 `skills/dingtalk-weekly-report/`）。离线隔离安装测试覆盖 `--antigravity-only --skill-only` 与检测到 `~/.gemini/config` 时的默认自动同步；本机通过 Antigravity `GetAllPlugins` 确认插件处于启用态并正常暴露技能。
+- **macOS 默认运行环境兼容**：`dtwr_common.py` 补齐 `from __future__ import annotations`，使 macOS 默认 Python 3.9 可直接运行 `configure.py`、`extract_week.py`、`gen_attachment.py` 及全部 9 份非 Playwright 单元测试（93/93 通过）；`install.sh` 与 `install-online.sh` 中紧邻中文标点的变量补齐花括号，修复 macOS 默认 Bash 3.2 下 `set -u` 触发 `unbound variable` 的问题。
+- **慢网与字体挂起抗超时（`fill_form.py`）**：真机高峰期外部字体与静态资源加载耗时达 28～39 秒，先后触发 `networkidle` 30 秒超时与 `99-error` 截图等待字体超时掩盖原始报错。修复后列表/表单导航改用 `domcontentloaded` + 60 秒元素轮询，新建路径复用 `open_existing_draft` 已打开的列表页；截图等待字体超时自动回退 CDP `Page.captureScreenshot`，异常分支先记录日志再容错截图。
+- **回归与真机结果**：`.venv`（Python 3.11）全量单元测试 147/147 通过，`mock_form.html`（旧版）与 `mock_form_nx.html`（新版）12 行仿真暂存全部通过；随后在真实氚云新版（`nx`）表单执行 10 行 40.0 小时草稿暂存一次通过，生成 `20-filled-review.png` 与 `30-saved.png`。
+
 ## 尚未完成
 
 | 项目 | 状态 | 原因 |
